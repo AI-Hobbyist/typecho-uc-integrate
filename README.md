@@ -1,0 +1,31 @@
+# Typecho World UCenter 插件
+
+将 Typecho World 接入 UCenter 的统一账号，同时使用 Typecho 原生会话和权限。适用 Typecho World 2.0.0、PHP 8.3 或以上版本，需要 `curl`、`dom`、`mbstring` 和 `openssl` 扩展。
+
+## 安装与配置
+
+1. 把本仓库的 `*.php` 文件放到站点 `usr/plugins/UCenterIntegration/`，确认入口为 `usr/plugins/UCenterIntegration/Plugin.php`。打开 Typecho 后台「应用中心 → 插件」，启用「UCenter 整合」，进入插件设置。
+2. 在 UCenter 新增 Typecho 的传统应用，填 Typecho 站点 HTTPS 地址、通信密钥并开启同步。接口文件名填 `typecho-sync`。反向代理应把 `/api/typecho-sync` 交给 Typecho 前端控制器；该地址由插件路由处理。
+3. 配置 UCenter REST 应用及其 `AppID`、`Secret`。授权 `/user/login`、`/user/get_user`。站内注册需要 `/user/register`。启用跨站同步时再授权 `/user/synlogin` 和 `/user/synlogout`。REST AppID 与传统应用 ID 分别填入相应字段。保存后的密钥在表单中留空，留空保存会保留现有密钥。
+4. 在「同步回调 URL」中每行输入一个完整 HTTPS 回调。Typecho 按顺序选择第一个可用地址。需要皮肤站继续同步其他站点时，将它排在前面；无皮肤站时直接填写其他目标。各对端的回调列表也要登记本 Typecho 的完整回调 URL。
+
+```text
+https://skin.example.com/api/bs-sync
+https://account.example.com/api/aih-uc-sync
+```
+
+空列表关闭跨站同步。UCenter 登录仍可建立本站会话。公开回调地址可为 `https://blog.example.com/api/typecho-sync`。通过 UCenter 应用管理测试通信，正确签名的 `action=test` 应得到 HTTP 200 和纯文本 `1`。
+
+## 登录、注册与个人资料
+
+- UCenter 登录成功后，按远端 UID 查找已绑定的 Typecho 账号。新建本地账号时默认分为「订阅者」，也可配置「贡献者」或「编辑」。已有账号的权限由 Typecho 后台继续管理。同名或同邮箱的本地账号需要先用原密码登录，在个人资料页确认绑定。
+- 本地管理员可使用登录页的「本地登录」，也可直接访问 `/admin/login.php?ucenter_local=1`，子目录部署时带上实际前缀。
+- 启用「通过外部链接注册」后，注册入口直达配置地址，默认 `https://u.ai-hobbyist.com/register`。完成外部注册后可以回 Typecho 用新账号登录。关闭此设置时，Typecho 开放注册的站点使用插件的站内 UCenter 注册表单。
+- 已绑定账号在 Typecho 个人资料页显示 UCenter UID 和账号管理入口。统一密码、邮箱和头像在用户中心管理。头像读取 UCenter 的公开头像接口。配置了其他 Gravatar 前缀的站点继续使用已有头像地址设置。
+- 入站登出只清理 UCenter 绑定账号的本站会话。出站同步失败时，已完成的本站会话操作仍然生效。皮肤站中继对未绑定皮肤站的账号适用皮肤站现有规则。
+
+## 验证与升级
+
+依次检查本站密码登录、新用户分组、旧账号绑定、注册链接及头像。用已绑定的测试账号从 Typecho 和现有对端分别发起登录与退出，确认浏览器回到发起站且目标站会话相应更新。测试错误签名、过期消息、重复消息和回跳到回调地址的情况。
+
+停用插件会移除它注册的动作和路由。本地用户、账号绑定和加密的 UCenter 密钥会保留，重新启用后需确认插件设置。备份 Typecho 的数据库和站点配置，升级前记录现有回调配置。
