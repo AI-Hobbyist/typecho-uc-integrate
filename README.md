@@ -28,6 +28,14 @@ https://account.example.com/api/aih-uc-sync
 
 由 1.0.1 升级时，覆盖插件文件后打开插件设置并保存一次，以登记 `/api/ucenter-sync-next` 路由。已有 Secret 留空即可保留。博客伪静态需将该路由同样交给 Typecho 前端控制器，并保留查询参数。
 
+1.0.3 修复 1.0.2 在发起跨站同步及进入续接路由时的 PHP 500 错误。若 `/index.php/api/ucenter-sync-next` 可以打开，而 `/api/ucenter-sync-next` 返回 404，在 Nginx 博客虚拟主机补上以下规则。正常访问不带流程令牌的续接地址时，插件返回 303 到博客首页。
+
+```nginx
+location = /api/ucenter-sync-next {
+    rewrite ^ /index.php/api/ucenter-sync-next last;
+}
+```
+
 如果启用时显示 `500 Server Error`，且地址栏的启用参数是 `activate=typecho-uc-integrate-main`，先在服务器上把插件目录改名为 `UCenterIntegration`。然后返回插件列表刷新，再点击启用。
 
 从 1.0.0 升级时，将 UCenter 后台的 Typecho 传统应用通信密钥改成插件已有的 REST Secret。替换插件文件并对齐密钥后，用 UCenter 应用管理验证通信。插件从 1.0.1 起使用已有的 REST Secret 验签，旧的独立通信密钥不再生效。

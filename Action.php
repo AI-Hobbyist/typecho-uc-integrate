@@ -6,6 +6,7 @@ namespace TypechoPlugin\UCenterIntegration;
 
 use RuntimeException;
 use Typecho\Common;
+use Typecho\Db;
 use Typecho\Db\Exception as DbException;
 use Typecho\Widget\Exception;
 use Utils\PasswordHash;
