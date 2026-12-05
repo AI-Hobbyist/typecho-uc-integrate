@@ -20,7 +20,7 @@ final class Settings
 
     public readonly array $callbacks;
 
-    private function __construct(public readonly array $values, private readonly array $credentials)
+    private function __construct(public readonly array $values, private readonly string $secret)
     {
         $this->callbacks = Protocol::callbacks($values['callback_urls']) ?? [];
     }
@@ -45,21 +45,20 @@ final class Settings
         } catch (Exception) {
             $values = self::defaults();
         }
-        return new self($values, self::loadCredentials());
+        return new self($values, self::loadSecret());
     }
 
     public function client(): ?Client
     {
-        $secret = $this->credentials['rest_secret'] ?? '';
-        if ($this->values['ucenter_url'] === '' || $this->values['rest_app_id'] === '' || $secret === '') {
+        if ($this->values['ucenter_url'] === '' || $this->values['rest_app_id'] === '' || $this->secret === '') {
             return null;
         }
-        return new Client($this->values['ucenter_url'], $this->values['rest_app_id'], $secret);
+        return new Client($this->values['ucenter_url'], $this->values['rest_app_id'], $this->secret);
     }
 
-    public function legacyKey(): string
+    public function secret(): string
     {
-        return (string) ($this->credentials['legacy_key'] ?? '');
+        return $this->secret;
     }
 
     public static function save(array $input, bool $initial): void
@@ -92,28 +91,23 @@ final class Settings
         if ($callbacks === null) {
             throw new Exception('回调列表须为完整 HTTPS URL，每个来源一条。');
         }
-        $credentials = self::loadCredentials();
-        foreach (['rest_secret', 'legacy_key'] as $field) {
-            if (is_string($input[$field] ?? null) && $input[$field] !== '') {
-                $credentials[$field] = $input[$field];
-            }
+        $secret = $input['rest_secret'] ?? '';
+        $secret = is_string($secret) && $secret !== '' ? $secret : self::loadSecret();
+        if ($secret === '' || ($callbacks !== [] && $values['legacy_app_id'] === '')) {
+            throw new Exception('请填写 REST Secret。启用跨站同步时还需填写传统应用 ID。');
         }
-        if (empty($credentials['rest_secret']) || ($callbacks !== []
-            && ($values['legacy_app_id'] === '' || empty($credentials['legacy_key'])))) {
-            throw new Exception('请填写 REST Secret；启用跨站同步时也需填写传统应用 ID 和密钥。');
-        }
-        self::saveCredentials($credentials);
+        self::saveSecret($secret);
         $values['callback_urls'] = implode("\n", $callbacks);
         Edit::configPlugin(self::NAME, $values);
     }
 
-    private static function loadCredentials(): array
+    private static function loadSecret(): string
     {
         $db = Db::get();
         $row = $db->fetchRow($db->select('value')->from('table.options')
             ->where('name = ? AND user = ?', self::CREDENTIAL_KEY, 0)->limit(1));
         if (empty($row['value'])) {
-            return [];
+            return '';
         }
         $envelope = base64_decode($row['value'], true);
         if ($envelope === false || strlen($envelope) <= 28) {
@@ -125,13 +119,13 @@ final class Settings
         if (!is_array($decoded)) {
             throw new RuntimeException('无法使用当前 Typecho 站点密钥读取 UCenter 密钥。');
         }
-        return $decoded;
+        return is_string($decoded['rest_secret'] ?? null) ? $decoded['rest_secret'] : '';
     }
 
-    private static function saveCredentials(array $credentials): void
+    private static function saveSecret(string $secret): void
     {
         $iv = random_bytes(12);
-        $encrypted = openssl_encrypt(json_encode($credentials, JSON_THROW_ON_ERROR), 'aes-256-gcm', self::key(),
+        $encrypted = openssl_encrypt(json_encode(['rest_secret' => $secret], JSON_THROW_ON_ERROR), 'aes-256-gcm', self::key(),
             OPENSSL_RAW_DATA, $iv, $tag);
         if ($encrypted === false) {
             throw new Exception('无法保存 UCenter 密钥。');

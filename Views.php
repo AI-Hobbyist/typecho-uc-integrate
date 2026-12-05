@@ -49,7 +49,7 @@ final class Views
             null,
             '',
             'REST 应用密钥',
-            '用于 REST 接口签名校验。留空则保留当前已保存的密钥。'
+            '用于 REST 请求签名与入站传统回调校验，UCenter 传统应用通信密钥必须使用完全相同的值。留空则保留当前已保存的密钥。'
         ));
 
         $form->addInput(new Text(
@@ -58,14 +58,6 @@ final class Views
             $stringDefault('legacy_app_id'),
             '传统通信应用 ID',
             '兼容旧版 UCenter 协议时使用的应用 ID，不需要时可留空。'
-        ));
-
-        $form->addInput(new Password(
-            'legacy_key',
-            null,
-            '',
-            '传统通信密钥',
-            '旧版 UCenter 协议通信密钥。留空则保留当前已保存的密钥。'
         ));
 
         $form->addInput(new Textarea(

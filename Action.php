@@ -183,7 +183,7 @@ final class Action extends Base implements ActionInterface
     {
         $settings = Settings::load();
         $code = $this->text('code');
-        $message = $this->request->isGet() ? Protocol::message($code, $settings->legacyKey(), $this->request->get('time'), time()) : null;
+        $message = $this->request->isGet() ? Protocol::message($code, $settings->secret(), $this->request->get('time'), time()) : null;
         $this->response->setHeader('Cache-Control', 'no-store')->setHeader('Referrer-Policy', 'no-referrer');
         if ($message === null) {
             $this->deny();

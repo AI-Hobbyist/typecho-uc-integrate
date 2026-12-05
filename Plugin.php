@@ -24,7 +24,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  *
  * @package UCenter 整合
  * @author AI Hobbyist
- * @version 1.0.0
+ * @version 1.0.1
  * @since 2.0.0
  * @link https://github.com/AI-Hobbyist/typecho-uc-integrate
  */

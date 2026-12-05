@@ -5,8 +5,8 @@
 ## 安装与配置
 
 1. 把本仓库的 `*.php` 文件放到站点 `usr/plugins/UCenterIntegration/`，确认入口为 `usr/plugins/UCenterIntegration/Plugin.php`。打开 Typecho 后台「应用中心 → 插件」，启用「UCenter 整合」，进入插件设置。
-2. 在 UCenter 新增 Typecho 的传统应用，填 Typecho 站点 HTTPS 地址、通信密钥并开启同步。接口文件名填 `typecho-sync`。反向代理应把 `/api/typecho-sync` 交给 Typecho 前端控制器；该地址由插件路由处理。
-3. 配置 UCenter REST 应用及其 `AppID`、`Secret`。授权 `/user/login`、`/user/get_user`。站内注册需要 `/user/register`。启用跨站同步时再授权 `/user/synlogin` 和 `/user/synlogout`。REST AppID 与传统应用 ID 分别填入相应字段。保存后的密钥在表单中留空，留空保存会保留现有密钥。
+2. 在 UCenter 配置 Typecho 的 REST 应用，授权 `/user/login` 和 `/user/get_user`。站内注册需要 `/user/register`，跨站同步需要 `/user/synlogin` 和 `/user/synlogout`。将 REST AppID 和 Secret 填入 Typecho 插件设置。已保存的 Secret 不回显，留空保存会保留现值。
+3. 在 UCenter 新增 Typecho 的传统应用，填 Typecho 站点 HTTPS 地址，将**通信密钥设成同一个 REST Secret**，开启同步并将传统应用 ID 填回插件。接口文件名填 `typecho-sync`。反向代理应将 `/api/typecho-sync` 交给 Typecho 前端控制器，由插件路由处理。
 4. 在「同步回调 URL」中每行输入一个完整 HTTPS 回调。Typecho 按顺序选择第一个可用地址。需要皮肤站继续同步其他站点时，将它排在前面；无皮肤站时直接填写其他目标。各对端的回调列表也要登记本 Typecho 的完整回调 URL。
 
 ```text
@@ -25,6 +25,8 @@ https://account.example.com/api/aih-uc-sync
 - 入站登出只清理 UCenter 绑定账号的本站会话。出站同步失败时，已完成的本站会话操作仍然生效。皮肤站中继对未绑定皮肤站的账号适用皮肤站现有规则。
 
 ## 验证与升级
+
+从 1.0.0 升级时，将 UCenter 后台的 Typecho 传统应用通信密钥改成插件已有的 REST Secret。替换插件文件并对齐密钥后，用 UCenter 应用管理验证通信。插件从 1.0.1 起使用已有的 REST Secret 验签，旧的独立通信密钥不再生效。
 
 依次检查本站密码登录、新用户分组、旧账号绑定、注册链接及头像。用已绑定的测试账号从 Typecho 和现有对端分别发起登录与退出，确认浏览器回到发起站且目标站会话相应更新。测试错误签名、过期消息、重复消息和回跳到回调地址的情况。
 
