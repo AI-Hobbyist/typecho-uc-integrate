@@ -24,7 +24,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  *
  * @package UCenter 整合
  * @author AI Hobbyist
- * @version 1.0.1
+ * @version 1.0.2
  * @since 2.0.0
  * @link https://github.com/AI-Hobbyist/typecho-uc-integrate
  */
@@ -33,6 +33,7 @@ final class Plugin implements PluginInterface, EventProviderInterface
     public const ACTIONS = ['ucenter-login', 'ucenter-register', 'ucenter-bind', 'register', 'logout', 'users-profile'];
     public const ROUTES = [
         'ucenter_sync' => ['/api/typecho-sync', 'receive'],
+        'ucenter_sync_next' => [SyncFlow::PATH, 'continueSync'],
         'ucenter_avatar' => ['/ucenter-avatar/[hash:string]', 'avatar'],
     ];
 
@@ -109,7 +110,21 @@ final class Plugin implements PluginInterface, EventProviderInterface
 
     public static function configHandle(array $settings, bool $initial): void
     {
-        Settings::save($settings, $initial);
+        if ($initial) {
+            Settings::save($settings, true);
+            return;
+        }
+        $routes = Helper::options()->routingTable;
+        $current = $routes['ucenter_sync_next'] ?? null;
+        if ($current !== null && ($current['widget'] ?? null) !== Action::class) {
+            throw new Exception('已有插件注册了路由 ucenter_sync_next，请先解除冲突。');
+        }
+        Settings::save($settings, false);
+        if ($current === null) {
+            unset($routes[0]);
+            $route = ['url' => SyncFlow::PATH, 'widget' => Action::class, 'action' => 'continueSync'];
+            Helper::setOption('routingTable', ['ucenter_sync_next' => $route] + $routes);
+        }
     }
 
     public static function personalConfig(Form $form): void

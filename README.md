@@ -7,7 +7,7 @@
 1. 解压 GitHub 下载的 ZIP，把 `typecho-uc-integrate-main` 目录改名为 `UCenterIntegration`，再上传到站点的 `usr/plugins/`。保留目录名的大小写，确认入口为 `usr/plugins/UCenterIntegration/Plugin.php`。打开 Typecho 后台「应用中心 → 插件」，启用「UCenter 整合」，进入插件设置。
 2. 在 UCenter 配置 Typecho 的 REST 应用，授权 `/user/login` 和 `/user/get_user`。站内注册需要 `/user/register`，跨站同步需要 `/user/synlogin` 和 `/user/synlogout`。将 REST AppID 和 Secret 填入 Typecho 插件设置。已保存的 Secret 不回显，留空保存会保留现值。
 3. 在 UCenter 新增 Typecho 的传统应用，填 Typecho 站点 HTTPS 地址，将**通信密钥设成同一个 REST Secret**，开启同步并将传统应用 ID 填回插件。接口文件名填 `typecho-sync`。反向代理应将 `/api/typecho-sync` 交给 Typecho 前端控制器，由插件路由处理。
-4. 在「同步回调 URL」中每行输入一个完整 HTTPS 回调。Typecho 按顺序选择第一个可用地址。需要皮肤站继续同步其他站点时，将它排在前面；无皮肤站时直接填写其他目标。各对端的回调列表也要登记本 Typecho 的完整回调 URL。
+4. 在「同步回调 URL」中每行输入一个完整 HTTPS 回调。Typecho 按列表顺序逐站访问 UCenter 返回的匹配回调，最后返回博客。各对端的回调列表也要登记本 Typecho 的完整回调 URL。
 
 ```text
 https://skin.example.com/api/bs-sync
@@ -25,6 +25,8 @@ https://account.example.com/api/aih-uc-sync
 - 入站登出只清理 UCenter 绑定账号的本站会话。出站同步失败时，已完成的本站会话操作仍然生效。皮肤站中继对未绑定皮肤站的账号适用皮肤站现有规则。
 
 ## 验证与升级
+
+由 1.0.1 升级时，覆盖插件文件后打开插件设置并保存一次，以登记 `/api/ucenter-sync-next` 路由。已有 Secret 留空即可保留。博客伪静态需将该路由同样交给 Typecho 前端控制器，并保留查询参数。
 
 如果启用时显示 `500 Server Error`，且地址栏的启用参数是 `activate=typecho-uc-integrate-main`，先在服务器上把插件目录改名为 `UCenterIntegration`。然后返回插件列表刷新，再点击启用。
 

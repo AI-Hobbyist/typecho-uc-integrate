@@ -196,8 +196,11 @@ final class Action extends Base implements ActionInterface
         $path = $peer === null ? null : Protocol::returnPath($this->request->get('return_path'), $peer);
         $client = $settings->client();
         $accounts = $this->accounts();
-        if ($path === null || $client === null || !$accounts->claim($code)) {
+        if ($path === null) {
             $this->deny();
+        }
+        if ($client === null || !$accounts->claim($code)) {
+            $this->skipOrDeny($origin, $path);
         }
         $activeUid = $this->user->hasLogin() ? (int) $this->user->uid : null;
         $boundUid = $activeUid === null ? null : $accounts->remoteUid($client->instance(), $activeUid);
@@ -206,17 +209,17 @@ final class Action extends Base implements ActionInterface
                 $this->logoutLocal();
             }
         } elseif ($activeUid !== null && $boundUid !== $message['uid']) {
-            $this->deny();
+            $this->skipOrDeny($origin, $path);
         } elseif ($activeUid === null) {
             try {
                 $profile = $client->profile($message['uid']);
                 if ($profile === null || !$this->user->simpleLogin(
                     $accounts->resolve($client->instance(), $profile, $settings->values['default_group']), false
                 )) {
-                    $this->deny();
+                    $this->skipOrDeny($origin, $path);
                 }
             } catch (RuntimeException | DbException) {
-                $this->deny();
+                $this->skipOrDeny($origin, $path);
             }
         }
         $this->redirect303($origin . $path);
@@ -239,21 +242,46 @@ final class Action extends Base implements ActionInterface
     {
         $id = Protocol::positive($settings->values['legacy_app_id']);
         if ($id !== null && $settings->callbacks !== []) {
-            $path = parse_url($destination, PHP_URL_PATH) ?: '/';
-            $query = parse_url($destination, PHP_URL_QUERY);
-            $path .= $query === null ? '' : '?' . $query;
             try {
-                $target = Protocol::target($client->sync($id, $uid), $settings->callbacks, $path);
-            } catch (RuntimeException) {
-                $target = null;
+                $targets = Protocol::targets($client->sync($id, $uid), $settings->callbacks);
+                if ($targets !== []) {
+                    $flow = new SyncFlow(Db::get());
+                    $token = $flow->start($targets, $destination);
+                }
+            } catch (RuntimeException | DbException) {
+                $token = null;
             }
-            if ($target !== null) {
-                $this->response->setHeader('Cache-Control', 'no-store')->setHeader('Referrer-Policy', 'origin')
-                    ->throwCallback(static function () use ($target): void { Views::hop($target); });
+            if (isset($token)) {
+                $this->redirect303(SyncFlow::PATH . '?flow=' . $token);
             }
             Notice::alloc()->set('本站会话已更新，跨站同步暂未完成。', 'notice');
         }
         $this->redirect303($destination);
+    }
+
+    public function continueSync(): void
+    {
+        $this->response->setHeader('Cache-Control', 'no-store')->setHeader('Referrer-Policy', 'origin');
+        $flow = new SyncFlow(Db::get());
+        $state = $flow->take($this->text('flow'));
+        if ($state === null) {
+            $this->redirect303($this->options->index);
+        }
+        if ($state['expires'] <= time() || $state['targets'] === []) {
+            $this->redirect303($state['destination']);
+        }
+        $target = array_shift($state['targets']);
+        $path = SyncFlow::PATH . '?flow=' . $flow->save($state);
+        $target .= '&' . http_build_query(['return_path' => $path, '_ucenter_direct' => '1'], '', '&', PHP_QUERY_RFC3986);
+        $this->response->throwCallback(static function () use ($target): void { Views::hop($target); });
+    }
+
+    private function skipOrDeny(string $origin, string $path): never
+    {
+        if ($this->request->get('_ucenter_direct') === '1' && Protocol::continuation($path)) {
+            $this->redirect303($origin . $path);
+        }
+        $this->deny();
     }
 
     private function logoutLocal(): void

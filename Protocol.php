@@ -68,14 +68,14 @@ final class Protocol
         return $value;
     }
 
-    public static function target(string $markup, array $callbacks, string $destination): ?string
+    public static function targets(string $markup, array $callbacks): array
     {
         if ($markup === '' || $callbacks === []) {
-            return null;
+            return [];
         }
         $document = new DOMDocument();
         if (!$document->loadHTML($markup, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
-            return null;
+            return [];
         }
         $targets = [];
         foreach ($document->getElementsByTagName('script') as $script) {
@@ -89,15 +89,21 @@ final class Protocol
                 continue;
             }
             $targets[$callbacks[$origin]] ??= $callbacks[$origin] . '?' . http_build_query([
-                'code' => $params['code'], 'time' => $params['time'], 'return_path' => $destination,
+                'code' => $params['code'], 'time' => $params['time'],
             ], '', '&', PHP_QUERY_RFC3986);
         }
+        $ordered = [];
         foreach ($callbacks as $endpoint) {
             if (isset($targets[$endpoint])) {
-                return $targets[$endpoint];
+                $ordered[] = $targets[$endpoint];
             }
         }
-        return null;
+        return $ordered;
+    }
+
+    public static function continuation(string $path): bool
+    {
+        return preg_match('~^/(?:api/ucenter-sync-next\?flow=[a-f0-9]{32,48}|user/ucenter/sync/next/[a-f0-9]{32}|api/discuz-sync-next\.php)$~D', $path) === 1;
     }
 
     public static function positive(mixed $value): ?int
