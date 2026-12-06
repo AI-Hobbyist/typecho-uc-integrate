@@ -68,6 +68,14 @@ final class Views
             '每行一个完整 HTTPS 回调 URL，按顺序选择；皮肤站地址可省略。'
         ));
 
+        $form->addInput(new Text(
+            'sync_background',
+            null,
+            $stringDefault('sync_background'),
+            '同步跳转背景',
+            '可选，填写完整 HTTPS 图片地址或站内相对路径；留空时使用插件内置背景图。'
+        ));
+
         $registerExternal = $stringDefault('register_external', '0') === '1' ? '1' : '0';
         $form->addInput(new Radio(
             'register_external',
@@ -301,33 +309,12 @@ HTML;
         echo '</section>';
     }
 
-    public static function hop(string $target): void
-    {
-        $escapedTarget = self::escape($target);
-
-        echo <<<HTML
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>正在跳转</title>
-</head>
-<body>
-    <p>正在跳转，如未自动跳转请点击：<a id="uc-hop-link" href="{$escapedTarget}">继续</a></p>
-    <noscript>
-        <p><a href="{$escapedTarget}">点击此处继续跳转</a></p>
-    </noscript>
-    <script>
-        (function () {
-            var link = document.getElementById('uc-hop-link');
-            if (link && link.href) {
-                window.location.replace(link.href);
-            }
-        })();
-    </script>
-</body>
-</html>
-HTML;
+    public static function hop(
+        string $target, string $background = '', string $title = '', array $progress = [], ?string $destination = null
+    ): void {
+        echo \AIHUCenterSyncProgress::page(
+            __DIR__.'/sync-progress.html', $target, $destination ?? $target, $title, $background, $progress,
+        );
     }
+
 }

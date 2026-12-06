@@ -28,7 +28,7 @@ final class Settings
     public static function defaults(): array
     {
         return [
-            'ucenter_url' => '', 'rest_app_id' => '', 'legacy_app_id' => '', 'callback_urls' => '',
+            'ucenter_url' => '', 'rest_app_id' => '', 'legacy_app_id' => '', 'callback_urls' => '', 'sync_background' => '',
             'register_external' => '0', 'register_url' => self::DEFAULT_REGISTER_URL,
             'account_url' => self::DEFAULT_ACCOUNT_URL, 'default_group' => 'subscriber',
         ];
@@ -46,6 +46,32 @@ final class Settings
             $values = self::defaults();
         }
         return new self($values, self::loadSecret());
+    }
+
+    public function syncBackground(): string
+    {
+        $options = Helper::options();
+        $pluginPath = (string) parse_url($options->pluginUrl, PHP_URL_PATH);
+        return self::backgroundPath($this->values['sync_background'], $options->siteUrl)
+            ?? rtrim($pluginPath, '/').'/'.self::NAME.'/img/ucenter-sync-portrait-v2.jpg';
+    }
+
+    public static function backgroundPath(string $value, string $base): ?string
+    {
+        $value = trim($value);
+        if ($value === '' || strlen($value) > 2048 || str_starts_with($value, '//')
+            || str_contains($value, '\\') || preg_match('/[\x00-\x20\x7f]/', $value)) {
+            return null;
+        }
+        $parts = parse_url($value);
+        if ($parts === false || empty($parts['path']) && empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+        if (isset($parts['scheme'])) {
+            return strtolower($parts['scheme']) === 'https' && !empty($parts['host'])
+                && filter_var($value, FILTER_VALIDATE_URL) !== false ? $value : null;
+        }
+        return str_starts_with($value, '/') ? $value : rtrim($base, '/').'/'.$value;
     }
 
     public function client(): ?Client
@@ -90,6 +116,9 @@ final class Settings
         $callbacks = Protocol::callbacks($values['callback_urls']);
         if ($callbacks === null) {
             throw new Exception('回调列表须为完整 HTTPS URL，每个来源一条。');
+        }
+        if ($values['sync_background'] !== '' && self::backgroundPath($values['sync_background'], Helper::options()->siteUrl) === null) {
+            throw new Exception('背景地址须为 HTTPS URL 或站点相对路径。');
         }
         $secret = $input['rest_secret'] ?? '';
         $secret = is_string($secret) && $secret !== '' ? $secret : self::loadSecret();

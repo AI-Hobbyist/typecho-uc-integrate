@@ -7,6 +7,8 @@ namespace TypechoPlugin\UCenterIntegration;
 use RuntimeException;
 use Typecho\Common;
 use Typecho\Db;
+
+require_once __DIR__.'/SyncProgress.php';
 use Typecho\Db\Exception as DbException;
 use Typecho\Widget\Exception;
 use Utils\PasswordHash;
@@ -75,7 +77,9 @@ final class Action extends Base implements ActionInterface
             $this->fail('本站无法保存账号关联。', $this->options->loginUrl);
         }
         $default = $this->user->pass('contributor', true) ? $this->options->adminUrl : $this->options->profileUrl;
-        $this->synchronize($settings, $client, $profile['uid'], $this->siteDestination($this->text('referer'), $default));
+        $this->synchronize(
+            $settings, $client, $profile['uid'], $this->siteDestination($this->text('referer'), $default), $profile['username'],
+        );
     }
 
     private function registerUser(): void
@@ -206,6 +210,9 @@ final class Action extends Base implements ActionInterface
         $activeUid = $this->user->hasLogin() ? (int) $this->user->uid : null;
         $boundUid = $activeUid === null ? null : $accounts->remoteUid($client->instance(), $activeUid);
         if ($message['action'] === 'synlogout') {
+            if ($activeUid !== null && $boundUid === null) {
+                $this->skipOrDeny($origin, $path);
+            }
             if ($boundUid !== null) {
                 $this->logoutLocal();
             }
@@ -223,7 +230,7 @@ final class Action extends Base implements ActionInterface
                 $this->skipOrDeny($origin, $path);
             }
         }
-        $this->redirect303($origin . $path);
+        $this->redirect303(\AIHUCenterSyncProgress::report($origin, $path, 'done', (string) $this->options->title));
     }
 
     public function avatar(): void
@@ -239,15 +246,23 @@ final class Action extends Base implements ActionInterface
         $this->response->setHeader('Referrer-Policy', 'no-referrer')->redirect($url);
     }
 
-    private function synchronize(Settings $settings, Client $client, ?int $uid, string $destination): void
-    {
+    private function synchronize(
+        Settings $settings, Client $client, ?int $uid, string $destination, ?string $username = null,
+    ): void {
         $id = Protocol::positive($settings->values['legacy_app_id']);
         if ($id !== null && $settings->callbacks !== []) {
             try {
                 $targets = Protocol::targets($client->sync($id, $uid), $settings->callbacks);
                 if ($targets !== []) {
                     $flow = new SyncFlow(Db::get());
-                    $token = $flow->start($targets, $destination);
+                    $progress = \AIHUCenterSyncProgress::begin(
+                        Protocol::origin($this->options->siteUrl) ?? $this->options->siteUrl,
+                        (string) $this->options->title,
+                        $settings->callbacks,
+                        $targets,
+                        $uid === null ? null : ($username ?? (string) $this->user->name),
+                    );
+                    $token = $flow->start($targets, $destination, $progress);
                 }
             } catch (RuntimeException | DbException) {
                 $token = null;
@@ -268,19 +283,35 @@ final class Action extends Base implements ActionInterface
         if ($state === null) {
             $this->redirect303($this->options->index);
         }
-        if ($state['expires'] <= time() || $state['targets'] === []) {
+        if ($state['expires'] <= time()) {
             $this->redirect303($state['destination']);
         }
         $target = array_shift($state['targets']);
-        $path = SyncFlow::PATH . '?flow=' . $flow->save($state);
-        $target .= '&' . http_build_query(['return_path' => $path, '_ucenter_direct' => '1'], '', '&', PHP_QUERY_RFC3986);
-        $this->response->throwCallback(static function () use ($target): void { Views::hop($target); });
+        if (!isset($state['progress']) && $target === null) {
+            $this->redirect303($state['destination']);
+        }
+        $progress = [];
+        if (isset($state['progress'])) {
+            \AIHUCenterSyncProgress::consume($state['progress'], $this->request->get('uc_result'), $this->request->get('uc_site'));
+            $progress = \AIHUCenterSyncProgress::next($state['progress'], $target);
+        }
+        if ($target === null) {
+            $target = $state['destination'];
+        } else {
+            $path = SyncFlow::PATH . '?flow=' . $flow->save($state);
+            $target .= '&' . http_build_query(['return_path' => $path, '_ucenter_direct' => '1'], '', '&', PHP_QUERY_RFC3986);
+        }
+        $background = Settings::load()->syncBackground();
+        $title = (string) $this->options->title;
+        $this->response->throwCallback(static function () use ($target, $background, $title, $progress, $state): void {
+            Views::hop($target, $background, $title, $progress, $state['destination']);
+        });
     }
 
     private function skipOrDeny(string $origin, string $path): never
     {
         if ($this->request->get('_ucenter_direct') === '1' && Protocol::continuation($path)) {
-            $this->redirect303($origin . $path);
+            $this->redirect303(\AIHUCenterSyncProgress::report($origin, $path, 'failed', (string) $this->options->title));
         }
         $this->deny();
     }

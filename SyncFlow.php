@@ -6,6 +6,8 @@ namespace TypechoPlugin\UCenterIntegration;
 
 use Typecho\Db;
 
+require_once __DIR__.'/SyncProgress.php';
+
 final class SyncFlow
 {
     public const PATH = '/api/ucenter-sync-next';
@@ -15,7 +17,7 @@ final class SyncFlow
     {
     }
 
-    public function start(array $targets, string $destination): string
+    public function start(array $targets, string $destination, array $progress): string
     {
         $table = $this->db->getPrefix() . self::TABLE;
         if (!preg_match('/^[A-Za-z0-9_]+$/D', $table)) {
@@ -25,7 +27,7 @@ final class SyncFlow
             token CHAR(32) PRIMARY KEY, expires_at BIGINT NOT NULL, payload TEXT NOT NULL
         )", Db::WRITE);
         $this->db->query($this->db->delete('table.' . self::TABLE)->where('expires_at < ?', time()));
-        return $this->save(['expires' => time() + 55, 'targets' => $targets, 'destination' => $destination]);
+        return $this->save(['expires' => time() + 55, 'targets' => $targets, 'destination' => $destination, 'progress' => $progress]);
     }
 
     public function take(string $token): ?array

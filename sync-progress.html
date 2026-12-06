@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="origin">
+  <title>AI Hobbyist 通行证</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      color: #1a1826;
+      background-color: #ebe6f8;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 24px 24px 24px clamp(24px, 6.6667vw, 128px);
+    }
+
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+    }
+
+    .sync-card {
+      position: relative;
+      z-index: 1;
+      width: 560px;
+      max-width: 100%;
+      min-height: 652px;
+      background: #fcfcff;
+      border-radius: 24px;
+      box-shadow: 0 20px 56px rgba(72, 54, 130, 0.14), 0 4px 16px rgba(72, 54, 130, 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .site-strip {
+      height: 54px;
+      padding: 0 32px;
+      background: #f6f5fb;
+      border-bottom: 1px solid #eceaf4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .site-strip-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #6b4fd8;
+      flex-shrink: 0;
+    }
+
+    .site-strip-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: #5b46b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-body {
+      flex: 1;
+      padding: 28px 32px 28px;
+      background: #fcfcff;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .status-badge {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto;
+      border-radius: 50%;
+      background: #f1eefc;
+      border: 1px solid #e3ddf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6b4fd8;
+      flex-shrink: 0;
+    }
+
+    .status-badge.is-warn {
+      background: #fff7e6;
+      border-color: #f5dca8;
+      color: #c87a10;
+    }
+
+    .status-badge.is-error {
+      background: #fef2f2;
+      border-color: #f5c6cb;
+      color: #d93848;
+    }
+
+    .status-badge svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+
+    .sync-title {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #1a1826;
+    }
+
+    .sync-subtitle {
+      margin-top: 6px;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #6e6a80;
+    }
+
+    .progress-section {
+      margin-top: 18px;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .progress-current {
+      color: #524e63;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress-count {
+      color: #6b4fd8;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      margin-top: 7px;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #eae6f7;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #6b4fd8;
+      transition: width 0.25s ease;
+    }
+
+    .site-list {
+      margin-top: 18px;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex: 1;
+    }
+
+    .site-row {
+      min-height: 49px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #fafafe;
+      border: 1px solid #efedf6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .site-row.is-active {
+      background: #f6f5fb;
+      border: 1.5px solid #b9aaef;
+    }
+
+    .site-row.is-failed {
+      background: #fef6f6;
+      border-color: #f5c6cb;
+    }
+
+    .site-row.is-unconfirmed {
+      background: #fffaf2;
+      border-color: #f5dca8;
+    }
+
+    .site-name {
+      min-width: 0;
+      flex: 1;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1f1c2e;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .site-row.is-pending .site-name {
+      color: #5a566b;
+      font-weight: 400;
+    }
+
+    .site-status {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .site-status.is-done {
+      color: #00833b;
+    }
+
+    .site-status.is-active {
+      color: #6b4fd8;
+    }
+
+    .site-status.is-pending {
+      color: #8e8a9e;
+    }
+
+    .site-status.is-failed {
+      color: #d93848;
+    }
+
+    .site-status.is-unconfirmed {
+      color: #c87a10;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      display: inline-block;
+    }
+
+    .status-ring {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.4px solid currentColor;
+      display: inline-block;
+    }
+
+    .actions {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-continue {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      background: #6b4fd8;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-continue:hover,
+    .btn-continue:focus-visible {
+      background: #5b42c4;
+      outline: none;
+    }
+
+    .btn-return {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 40px;
+      border-radius: 12px;
+      background: #f4f2fa;
+      border: 1px solid #e2dcf4;
+      color: #5b46b8;
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .btn-return[hidden] {
+      display: none;
+    }
+
+    .btn-return:hover,
+    .btn-return:focus-visible {
+      background: #ece8f8;
+      outline: none;
+    }
+
+    @media (max-width: 767px) {
+      body {
+        align-items: flex-start;
+        justify-content: center;
+        padding: 248px 20px 28px;
+      }
+
+      .page-bg {
+        height: 80vh;
+        object-position: 89% 0;
+      }
+
+      .sync-card {
+        width: 100%;
+        max-width: 350px;
+        min-height: 568px;
+        border-radius: 20px;
+      }
+
+      .site-strip {
+        height: 48px;
+        padding: 0 20px;
+      }
+
+      .card-body {
+        padding: 20px 19px 22px;
+      }
+
+      .status-badge {
+        width: 44px;
+        height: 44px;
+      }
+
+      .status-badge svg {
+        width: 22px;
+        height: 22px;
+      }
+
+      .sync-title {
+        margin-top: 12px;
+        font-size: 22px;
+      }
+
+      .sync-subtitle {
+        font-size: 12.5px;
+      }
+
+      .progress-section {
+        margin-top: 8px;
+      }
+
+      .progress-track {
+        margin-top: 6px;
+        height: 8px;
+      }
+
+      .site-list {
+        margin-top: 14px;
+        gap: 7px;
+      }
+
+      .site-row {
+        min-height: 45px;
+        padding: 8px 14px;
+      }
+
+      .actions {
+        margin-top: 19px;
+      }
+
+      .btn-continue {
+        height: 42px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <img class="page-bg" src="__BACKGROUND__" alt="" aria-hidden="true" referrerpolicy="no-referrer">
+  <main class="sync-card" id="sync-app" data-progress="__UCENTER_PROGRESS__">
+    <header class="site-strip">
+      <span class="site-strip-dot" aria-hidden="true"></span>
+      <span class="site-strip-name" id="site-strip-name">__SITE_NAME__</span>
+    </header>
+
+    <div class="card-body">
+      <div class="status-badge" id="status-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+
+      <h1 class="sync-title" id="sync-title">__HEADING__</h1>
+      <p class="sync-subtitle" id="sync-subtitle">__DESCRIPTION__</p>
+
+      <section class="progress-section" aria-label="同步进度">
+        <div class="progress-meta">
+          <span class="progress-current" id="progress-current">当前：__SITE_NAME__</span>
+          <span class="progress-count" id="progress-count">0/0</span>
+        </div>
+        <div class="progress-track" role="progressbar" id="progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </section>
+
+      <ul class="site-list" id="site-list" aria-live="polite"></ul>
+
+      <div class="actions">
+        <a class="btn-continue" id="continue-link" href="__TARGET__" referrerpolicy="origin">__BUTTON__</a>
+        <a class="btn-return" id="return-link" href="__RETURN__" referrerpolicy="origin" hidden>返回原页面</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var app = document.getElementById("sync-app");
+      var badgeEl = document.getElementById("status-badge");
+      var titleEl = document.getElementById("sync-title");
+      var subtitleEl = document.getElementById("sync-subtitle");
+      var currentEl = document.getElementById("progress-current");
+      var countEl = document.getElementById("progress-count");
+      var barEl = document.getElementById("progress-bar");
+      var fillEl = document.getElementById("progress-fill");
+      var listEl = document.getElementById("site-list");
+      var continueLink = document.getElementById("continue-link");
+      var returnLink = document.getElementById("return-link");
+
+      var VALID_STATUSES = {
+        done: true,
+        pending: true,
+        failed: true,
+        unconfirmed: true
+      };
+
+      function parseProgress(raw) {
+        if (!raw) {
+          return null;
+        }
+        try {
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") {
+            return null;
+          }
+          return parsed;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function normalizeStatus(status) {
+        return VALID_STATUSES[status] ? status : "pending";
+      }
+
+      function buildStatusNode(status, isActive, isLogout) {
+        var span = document.createElement("span");
+        span.className = "site-status";
+
+        if (isActive) {
+          span.classList.add("is-active");
+          var dot = document.createElement("span");
+          dot.className = "status-dot";
+          dot.setAttribute("aria-hidden", "true");
+          span.appendChild(dot);
+          span.appendChild(document.createTextNode(isLogout ? "退出中" : "同步中"));
+          return span;
+        }
+
+        if (status === "done") {
+          span.classList.add("is-done");
+          span.textContent = isLogout ? "✓ 已退出" : "✓ 已同步";
+          return span;
+        }
+
+        if (status === "failed") {
+          span.classList.add("is-failed");
+          span.textContent = isLogout ? "✕ 退出失败" : "✕ 同步失败";
+          return span;
+        }
+
+        if (status === "unconfirmed") {
+          span.classList.add("is-unconfirmed");
+          span.textContent = "! 状态未确认";
+          return span;
+        }
+
+        span.classList.add("is-pending");
+        var ring = document.createElement("span");
+        ring.className = "status-ring";
+        ring.setAttribute("aria-hidden", "true");
+        span.appendChild(ring);
+        span.appendChild(document.createTextNode(isLogout ? "等待退出" : "等待同步"));
+        return span;
+      }
+
+      function revealFallback() {
+        var returnHref = returnLink.getAttribute("href");
+        if (returnHref) {
+          returnLink.hidden = false;
+        }
+      }
+
+      var data = parseProgress(app.getAttribute("data-progress"));
+      var finished = false;
+
+      if (data) {
+        var sites = Array.isArray(data.sites) ? data.sites : [];
+        var activeIndex = typeof data.active === "number" && data.active >= 0 && data.active < sites.length ? data.active : null;
+        var isLogout = data.username === null;
+        var username = typeof data.username === "string" ? data.username.trim() : "";
+        finished = Boolean(data.finished);
+
+        var total = sites.length;
+        var settled = 0;
+        var doneCount = 0;
+        var failedCount = 0;
+        var unconfirmedCount = 0;
+
+        listEl.textContent = "";
+
+        for (var i = 0; i < sites.length; i++) {
+          var site = sites[i] || {};
+          var status = normalizeStatus(site.status);
+          var isActive = !finished && activeIndex === i;
+
+          if (!isActive && status !== "pending") {
+            settled += 1;
+          }
+          if (status === "done") {
+            doneCount += 1;
+          } else if (status === "failed") {
+            failedCount += 1;
+          } else if (status === "unconfirmed") {
+            unconfirmedCount += 1;
+          }
+
+          var li = document.createElement("li");
+          li.className = "site-row";
+          if (isActive) {
+            li.classList.add("is-active");
+          } else if (status === "failed") {
+            li.classList.add("is-failed");
+          } else if (status === "unconfirmed") {
+            li.classList.add("is-unconfirmed");
+          } else if (status === "pending") {
+            li.classList.add("is-pending");
+          }
+
+          var nameSpan = document.createElement("span");
+          nameSpan.className = "site-name";
+          nameSpan.textContent = typeof site.name === "string" && site.name ? site.name : (typeof site.origin === "string" ? site.origin : "");
+
+          li.appendChild(nameSpan);
+          li.appendChild(buildStatusNode(status, isActive, isLogout));
+          listEl.appendChild(li);
+        }
+
+        var pct = total > 0 ? Math.round((settled / total) * 100) : (finished ? 100 : 0);
+        countEl.textContent = settled + "/" + total;
+        fillEl.style.width = pct + "%";
+        barEl.setAttribute("aria-valuenow", String(pct));
+
+        var hasIssues = failedCount > 0 || unconfirmedCount > 0;
+
+        if (finished) {
+          continueLink.textContent = isLogout ? "返回原页面" : "进入站点";
+
+          if (failedCount > 0) {
+            badgeEl.classList.add("is-error");
+            titleEl.textContent = isLogout ? "退出同步已完成（部分失败）" : "登录同步已完成（部分失败）";
+            subtitleEl.textContent = (isLogout ? "已退出 " : "已完成 ") + doneCount + "/" + total + " 个站点，" + (isLogout ? "退出失败 " : "登录失败 ") + failedCount + " 个" + (unconfirmedCount > 0 ? "，未确认 " + unconfirmedCount + " 个" : "") + "。";
+          } else if (unconfirmedCount > 0) {
+            badgeEl.classList.add("is-warn");
+            titleEl.textContent = isLogout ? "退出同步已完成（部分未确认）" : "登录同步已完成（部分未确认）";
+            subtitleEl.textContent = (isLogout ? "已退出 " : "已完成 ") + doneCount + "/" + total + " 个站点，另有 " + unconfirmedCount + " 个站点" + (isLogout ? "退出" : "登录") + "状态未确认。";
+          } else {
+            titleEl.textContent = isLogout ? "退出同步完成" : "登录同步完成";
+            subtitleEl.textContent = isLogout
+              ? "已为您退出所有关联站点的登录会话，即将返回。"
+              : (username
+                ? "您好，" + username + "，所有关联站点已同步完成，即将继续。"
+                : "所有关联站点已同步完成，即将继续。");
+          }
+
+          currentEl.textContent = hasIssues
+            ? (isLogout ? "当前：退出已结束（含异常站点）" : "当前：同步已结束（含异常站点）")
+            : "当前：全部站点已处理";
+        } else {
+          if (activeIndex !== null && sites[activeIndex]) {
+            var activeName = sites[activeIndex].name || sites[activeIndex].origin || "";
+            currentEl.textContent = "当前：" + activeName;
+          } else {
+            currentEl.textContent = isLogout ? "当前：准备退出下一个站点" : "当前：准备同步下一个站点";
+          }
+        }
+      }
+
+      var targetHref = continueLink.getAttribute("href");
+      if (targetHref) {
+        var delayMs = finished ? 1350 : 520;
+        var navTimer = window.setTimeout(function () {
+          try {
+            window.location.replace(targetHref);
+          } catch (err) {
+            revealFallback();
+          }
+        }, delayMs);
+
+        var fallbackTimer = window.setTimeout(function () {
+          revealFallback();
+        }, delayMs + 3500);
+
+        window.addEventListener("pagehide", function () {
+          window.clearTimeout(navTimer);
+          window.clearTimeout(fallbackTimer);
+        });
+      } else {
+        revealFallback();
+      }
+    })();
+  </script>
+</body>
+</html>
